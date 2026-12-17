@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chord Finder</title>
+<style>
+:root{--bg:#faf8f5;--panel:#fff;--ink:#1f2328;--mute:#6b7280;--line:#e5e1da;--accent:#c2410c;--accent-ink:#fff;--chord:#b45309;--mark:#fde68a;--chip:#f1ede6}
+@media (prefers-color-scheme:dark){:root{--bg:#16161a;--panel:#1e1e24;--ink:#e8e6e3;--mute:#9a9aa5;--line:#2e2e36;--accent:#fb923c;--accent-ink:#1a1a1a;--chord:#fbbf24;--mark:#5b4a10;--chip:#2a2a32}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,select,label{font:inherit;color:inherit}
+button{cursor:pointer}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;flex:1;white-space:nowrap}
+.btn{border:1px solid var(--line);background:var(--chip);padding:8px 12px;border-radius:10px;display:inline-block}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.btn.danger{border-color:#b91c1c;color:#b91c1c}
+.btn:active{transform:scale(.97)}
+.badge{font-size:11px;border-radius:999px;padding:2px 8px;background:var(--chip);color:var(--mute);border:1px solid var(--line)}
+.badge.admin{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);min-height:calc(100% - 58px)}
+@media(min-width:900px){.layout{grid-template-columns:420px minmax(0,1fr)}}
+#left{padding:14px 16px;border-right:1px solid var(--line)}
+@media(min-width:900px){#left{height:calc(100vh - 58px);overflow:auto;position:sticky;top:58px}}
+#q{width:100%;font:inherit;font-size:17px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+#q:focus{outline:2px solid var(--accent);outline-offset:1px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;width:100%}
+.seg button{flex:1;border:0;background:var(--panel);padding:8px 4px;font-size:14px;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--chip);border-radius:999px;padding:4px 6px 4px 12px;font-size:13px;max-width:100%;border:1px solid transparent;cursor:pointer}
+.chip.on{border-color:var(--accent)}
+.chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
+.chip i{font-style:normal;color:var(--mute);font-size:12px}
+.chip button{border:0;background:transparent;color:var(--mute);font-size:16px;line-height:1;padding:2px 6px}
+.status{color:var(--mute);font-size:13px;margin:6px 0}
+.banner{background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--mute);margin:8px 0}
+.res{list-style:none;margin:0;padding:0}
+.res li{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.res li:hover,.res li.on{border-color:var(--accent)}
+.res .t{font-weight:600}
+.res .m{color:var(--mute);font-size:12px;margin-top:2px}
+.res .s{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;color:var(--mute);margin-top:6px;white-space:pre-wrap;word-break:break-word}
+mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
+#right{min-width:0}
+#placeholder{color:var(--mute);padding:60px 24px;text-align:center}
+#viewer{display:none}
+#viewer.open{display:block}
+@media(max-width:899px){#right{display:none}body.viewing #left{display:none}body.viewing #right{display:block}}
+.vbar{position:sticky;top:58px;z-index:4;background:var(--panel);border-bottom:1px solid var(--line);padding:8px 12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.vbar .btn{padding:6px 10px}
+.vbar .grow{flex:1}
+.vbar .lab{font-size:13px;color:var(--mute);min-width:30px;text-align:center}
+#back{display:none}
+@media(max-width:899px){#back{display:inline-block}}
+#vtitle{padding:14px 16px 0;margin:0;font-size:22px}
+#vmeta{padding:0 16px;color:var(--mute);font-size:13px}
+#song{padding:10px 16px 80px;overflow-x:auto;font-family:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-size:15px;line-height:1.35}
+#song div{white-space:pre;min-height:1.35em}
+#song .c{color:var(--chord);font-weight:700}
+#drop{position:fixed;inset:0;background:rgba(0,0,0,.55);color:#fff;display:none;align-items:center;justify-content:center;font-size:22px;z-index:20}
+#drop.on{display:flex}
+#busy{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;display:none;z-index:40;font-size:14px;max-width:90%}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:30;padding:16px}
+#modal.on{display:flex}
+#modal .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;max-width:440px;width:100%;max-height:90vh;overflow:auto}
+#modal h3{margin:0 0 8px}
+#modal .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+#modal ol{margin:8px 0;padding-left:20px;font-size:14px;color:var(--mute)}
+#modal label{display:block;margin:6px 0}
+.banner button{margin:4px 6px 0 0;padding:5px 10px;font-size:13px}
+.empty{text-align:center;color:var(--mute);padding:30px 8px}
+.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:6px}
+.tiny{font-size:12px;color:var(--mute)}
+</style>
+<header>
+  <h1>🎸 Chord Finder</h1>
+  <span class="badge admin" id="who" style="display:none">Admin</span>
+  <label class="btn primary" for="file" style="cursor:pointer">+ Add PDF</label>
+  <input type="file" id="file" accept="application/pdf,.pdf" multiple style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden">
+</header>
+<div class="layout">
+  <section id="left">
+    <input id="q" type="search" placeholder="Search a title or a lyric line…" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="row"><div class="seg" id="seg">
+      <button data-s="all" class="on">All</button><button data-s="shared">Shared library</button><button data-s="mine">My songs</button>
+    </div></div>
+    <div class="row" id="books"></div>
+    <div class="banner" id="net" style="display:none"></div>
+    <div class="banner" id="adminbar" style="display:none"></div>
+    <div class="status" id="status"></div>
+    <ul class="res" id="res"></ul>
+  </section>
+  <section id="right">
+    <div id="placeholder">Pick a song to see its chords and lyrics.</div>
+    <div id="viewer">
+      <div class="vbar">
+        <button class="btn" id="back">← Back</button>
+        <button class="btn" id="prev" title="Previous result">‹</button>
+        <button class="btn" id="next" title="Next result">›</button>
+        <span class="grow"></span>
+        <button class="btn" id="tdn">♭</button><span class="lab" id="tlab">0</span><button class="btn" id="tup">♯</button>
+        <button class="btn" id="fdn">A−</button><button class="btn" id="fup">A+</button>
+        <button class="btn" id="hide">Hide chords</button>
+        <button class="btn" id="scroll">▶ Scroll</button>
+        <button class="btn" id="copy">Copy</button>
+        <button class="btn danger" id="del" style="display:none">Delete</button>
+      </div>
+      <h2 id="vtitle"></h2>
+      <div id="vmeta"></div>
+      <div id="song"></div>
+    </div>
+  </section>
+</div>
+<div id="drop">Drop PDF here</div>
+<div id="busy"></div>
+<div id="modal"><div class="box"></div></div>
+<script>
+"use strict";
+window.addEventListener('error',e=>{const b=document.getElementById('busy');if(b){b.textContent='Error: '+e.message;b.style.display='block'}});
+window.addEventListener('unhandledrejection',e=>{const b=document.getElementById('busy');if(b){b.textContent='Error: '+(e.reason&&e.reason.message||e.reason);b.style.display='block'}});
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const tick = () => new Promise(r => setTimeout(r, 0));
+let busyT; function busy(msg,ms){ const b=$('busy'); clearTimeout(busyT); if(msg){b.textContent=msg;b.style.display='block'; if(ms) busyT=setTimeout(()=>b.style.display='none',ms);}else b.style.display='none'; }
+const store = { get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}} };
+let pdfjsPromise=null;
+function loadPdfjs(){
+  if(!pdfjsPromise) pdfjsPromise=(async()=>{
+    const lib=await import(new URL('pdf.min.mjs',document.baseURI).href);
+    lib.GlobalWorkerOptions.workerSrc=new URL('pdf.worker.min.mjs',document.baseURI).href;
+    return lib;
+  })();
+  return pdfjsPromise;
+}
+/* ---------- PDF → text that keeps chord alignment ---------- */
+async function pageToText(page){
+  const tc = await page.getTextContent();
+  const items = tc.items.filter(i => typeof i.str === 'string' && i.str.trim() !== '' && i.transform);
+  if(!items.length) return '';
+  const ws = items.map(i => i.width / Math.max(1,i.str.length)).filter(w=>w>0).sort((a,b)=>a-b);
+  const cw = ws.length ? Math.max(2, ws[Math.floor(ws.length/2)]) : 5;
+  const left = Math.min(...items.map(i=>i.transform[4]));
+  items.sort((a,b)=> b.transform[5]-a.transform[5]);
+  const lines=[]; let cur=null;
+  for(const it of items){
+    const y=it.transform[5], h=it.height||cw*2;
+    if(cur && Math.abs(cur.y-y) <= Math.max(2,h*0.4)) cur.items.push(it);
+    else { cur={y,items:[it]}; lines.push(cur); }
+  }
+  const gaps=[]; for(let i=1;i<lines.length;i++) gaps.push(lines[i-1].y-lines[i].y);
+  gaps.sort((a,b)=>a-b);
+  const lh = gaps.length ? gaps[Math.floor(gaps.length/2)] : 12;
+  const out=[];
+  lines.forEach((ln,idx)=>{
+    if(idx>0){ const g=lines[idx-1].y-ln.y; const extra=Math.round(g/lh)-1; for(let k=0;k<Math.min(extra,2);k++) out.push(''); }
+    ln.items.sort((a,b)=>a.transform[4]-b.transform[4]);
+    let s='', prevEnd=-1e9;
+    for(const it of ln.items){
+      const x=it.transform[4]; const col=Math.round((x-left)/cw);
+      if(col>s.length) s+=' '.repeat(col-s.length);
+      else if(s && !/\s$/.test(s) && !/^\s/.test(it.str) && (x-prevEnd)>cw*0.3) s+=' ';
+      s+=it.str; prevEnd=x+it.width;
+    }
+    out.push(s.replace(/\s+$/,''));
+  });
+  return out.join('\n');
+}
+async function readPdf(file, onProgress){
+  const lib = await loadPdfjs();
+  const data = new Uint8Array(await file.arrayBuffer());
+  const pdf = await lib.getDocument({data, verbosity:0, isEvalSupported:false}).promise;
+  const pages=[];
+  for(let p=1;p<=pdf.numPages;p++){
+    const page=await pdf.getPage(p);
+    pages.push(await pageToText(page));
+    page.cleanup();
+    onProgress && onProgress(p,pdf.numPages);
+    if(p%5===0) await tick();
+  }
+  try{ await pdf.destroy(); }catch(e){}
+  return pages;
+}
+
+/* ---------- chord / song detection ---------- */
+const CHORD = /^\(?[A-G](?:#|b)?(?:maj|min|dim|aug|sus|add|m|M|°|\+|-)?(?:\d{1,2})?(?:(?:sus|add|maj|dim|aug|b|#)?\d{0,2})*(?:\/[A-G](?:#|b)?)?\)?$/;
+const FILLER = /^(\||\|\||-|–|—|\/|x\d+|\d+x|N\.?C\.?|%|\.{2,}|\(?\d+x\)?)$/i;
+function isChordLine(line){
+  const toks=line.trim().split(/\s+/).filter(Boolean);
+  if(!toks.length) return false;
+  let ch=0, other=0;
+  for(const t of toks){ if(FILLER.test(t)) continue; if(CHORD.test(t)) ch++; else other++; }
+  if(!ch) return false;
+  if(other>0 && ch/(ch+other) < 0.7) return false;
+  if(ch===1 && other===0 && toks.length===1 && /^\(?[A-G]\)?$/.test(toks[0]) && !/^\s{2,}/.test(line)) return false; // a lone "A" is probably a word
+  return true;
+}
+const SECTION = /^[\[\(]?\s*(verse|chorus|bridge|intro|outro|pre-?chorus|refrain|interlude|solo|instrumental|tag|coda|hook|mukhda|antara|sthayi)\b/i;
+const META = /^\(?\s*(key|capo|tempo|bpm|artist|by|written|album|time|tuning|singer|movie|film)\s*[:\-=]/i;
+function splitSongs(pages, mode){
+  const L=[];
+  pages.forEach((txt,pi)=>{
+    const lines=txt.split('\n'); let seen=false;
+    lines.forEach(t=>{ const blank=!t.trim(); if(blank&&!seen) return; L.push({t,p:pi+1,ps:!blank&&!seen}); if(!blank) seen=true; });
+    L.push({t:'',p:pi+1,ps:false,brk:true});
+  });
+  const firstText = arr => { const f=arr.find(l=>l.t.trim() && !isChordLine(l.t)); return f ? f.t.trim().replace(/^\d+[\.\)]\s*/,'').replace(/[\s\.\-:]+$/,'') : ''; };
+  const mk = (arr,n) => { while(arr.length && !arr[arr.length-1].t.trim()) arr.pop(); const t=arr.filter(l=>!l.brk||0).map(l=>l.t).join('\n').replace(/\n{3,}/g,'\n\n').replace(/^\n+/,''); const title=firstText(arr)||('Untitled '+n); const ls=t.split('\n'); const k=ls.findIndex(l=>l.trim()&&!isChordLine(l)); let body=t; if(k>=0&&k<3&&ls.slice(0,k).every(l=>!l.trim())&&ls.length>1&&ls[k].trim().replace(/^\d+[\.\)]\s*/,'').replace(/[\s\.\-:]+$/,'')===title){ body=ls.slice(k+1).join('\n').replace(/^\n+/,''); } return {title, page: arr[0]?arr[0].p:1, text:body}; };
+  if(mode==='page'){
+    const out=[]; pages.forEach((txt,pi)=>{ if(!txt.trim()) return; out.push(mk(txt.split('\n').map(t=>({t,p:pi+1})),out.length+1)); });
+    return {songs:out, mode:'page'};
+  }
+  const starts=[]; let lastStart=-99, chordsSince=0;
+  for(let i=0;i<L.length;i++){
+    const l=L[i]; if(isChordLine(l.t)){ chordsSince++; continue; }
+    const t=l.t.trim(); if(!t) continue;
+    const prevBlank = i===0 || !L[i-1].t.trim() || l.ps;
+    if(!prevBlank || t.length>64 || SECTION.test(t) || META.test(t) || /[,;]$/.test(t)) continue;
+    let j=i+1, seen=0; while(j<L.length && seen<1){ if(L[j].t.trim()) { seen++; break; } j++; }
+    if(j>=L.length) continue;
+    const nx=L[j].t;
+    const ok = isChordLine(nx) || META.test(nx.trim()) || (L[j+1] && L[j+1].t.trim() && isChordLine(L[j+1].t) && nx.trim().length<64 && !isChordLine(nx) && starts.length===0 );
+    if(!ok) continue;
+    if(starts.length && chordsSince===0 && i-lastStart<=4) continue;   // sub-title/artist line
+    starts.push(i); lastStart=i; chordsSince=0;
+  }
+  if(starts.length<2 && pages.length>1) return {songs:splitSongs(pages,'page').songs, mode:'page-fallback'};
+  const out=[];
+  if(starts[0]>0){ const pre=L.slice(0,starts[0]); if(pre.filter(l=>l.t.trim()).length>3) out.push(mk(pre,1)); }
+  starts.forEach((s,k)=> out.push(mk(L.slice(s, k+1<starts.length?starts[k+1]:L.length), out.length+1)));
+  return {songs:out, mode:'auto'};
+}
+
+/* ---------- transpose ---------- */
+const SHARP=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'], FLAT=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+const IDX={C:0,'C#':1,Db:1,D:2,'D#':3,Eb:3,E:4,F:5,'F#':6,Gb:6,G:7,'G#':8,Ab:8,A:9,'A#':10,Bb:10,B:11};
+function transposeLine(line, n, flats){
+  if(!n) return line;
+  const parts=line.split(/(\s+)/);
+  for(let i=0;i<parts.length;i++){
+    const p=parts[i]; if(!p||/^\s+$/.test(p)||!CHORD.test(p)) continue;
+    const np=p.replace(/(^|[\(\/])([A-G][#b]?)/g,(m,pre,r)=>{ const k=IDX[r]; if(k==null) return m; const s=(flats?FLAT:SHARP)[(k+n+120)%12]; return pre+s; });
+    const d=np.length-p.length; parts[i]=np;
+    if(d>0 && parts[i+1] && /^\s+$/.test(parts[i+1])) parts[i+1]=parts[i+1].slice(0,Math.max(1,parts[i+1].length-d));
+    else if(d<0 && parts[i+1] && /^\s+$/.test(parts[i+1])) parts[i+1]+=' '.repeat(-d);
+  }
+  return parts.join('');
+}
+
+/* ---------- state ---------- */
+let sharedBooks=[], mineBooks=[], draftBooks=null, admin=false, sharedLoaded=false, loadErr='';
+let shared=[], mine=[], scope='all', bookFilter=null, shown=[], cur=-1, trans=0, hideCh=false;
+let fs=store.get('fs',15), scrollTimer=null, curQuery='';
+const MAXSHOW=150;
+const pad=n=>String(n).padStart(3,'0');
+const slug=s=>(norm(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'book').slice(0,30);
+const prep=s=>{ s.nt=norm(s.title||''); s.nb=norm(s.text||''); return s; };
+const flat=(books,src)=>books.flatMap(b=>b.songs.map((s,i)=>prep({id:b.bookId+'_'+pad(i),book:b.name,bookId:b.bookId,n:i,title:s.title,page:s.page,text:s.text,src})));
+const all=()=> scope==='shared'?shared : scope==='mine'?mine : shared.concat(mine);
+const canDelete=s=> s.src==='mine' || admin;
+
+/* ---------- local storage on this device (IndexedDB, with memory fallback) ---------- */
+const mem={};
+function kvOpen(){ return new Promise((res,rej)=>{ try{ const r=indexedDB.open('chordfinder-site',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }catch(e){rej(e)} }); }
+async function kvGet(k,d){ try{ const db=await kvOpen(); return await new Promise((res,rej)=>{ const q=db.transaction('kv').objectStore('kv').get(k); q.onsuccess=()=>res(q.result===undefined?d:q.result); q.onerror=()=>rej(q.error); }); }catch(e){ return k in mem?mem[k]:d; } }
+async function kvSet(k,v){ mem[k]=v; try{ const db=await kvOpen(); await new Promise((res,rej)=>{ const q=db.transaction('kv','readwrite').objectStore('kv').put(v,k); q.onsuccess=()=>res(); q.onerror=()=>rej(q.error); }); }catch(e){} }
+
+function refresh(){
+  shared=flat((admin&&draftBooks)?draftBooks:sharedBooks,'shared'); mine=flat(mineBooks,'mine');
+  if(bookFilter && !all().some(s=>s.src+':'+s.bookId===bookFilter)) bookFilter=null;
+  setNet(); renderBooks(); search();
+}
+function setNet(){
+  const n=$('net'); let m='';
+  if(loadErr) m=loadErr; else if(!sharedLoaded) m='Loading shared library…';
+  n.textContent=m; n.style.display=m?'block':'none';
+  $('who').style.display=admin?'inline-block':'none';
+  const bar=$('adminbar');
+  if(!admin){ bar.style.display='none'; return; }
+  bar.style.display='block'; bar.innerHTML='';
+  const t=document.createElement('div'); t.textContent=draftBooks?'Admin mode — you have unpublished changes. Others only see them after you export songs.json and upload it to your site.':'Admin mode — add or delete songs, then export songs.json and upload it to your site.'; bar.appendChild(t);
+  const mkb=(label,fn,cls)=>{ const b=document.createElement('button'); b.className='btn'+(cls?' '+cls:''); b.textContent=label; b.onclick=fn; bar.appendChild(b); };
+  mkb('Export songs.json',exportJson,'primary');
+  if(draftBooks) mkb('Discard changes',()=>modal('<h3>Discard unpublished changes?</h3><div>Goes back to the songs currently on the site.</div>',[['Cancel'],['Discard',async()=>{ draftBooks=null; await kvSet('draft',null); refresh(); },true,'danger']]));
+  mkb('Exit admin',async()=>{ admin=false; await kvSet('admin',false); refresh(); });
+}
+function exportJson(){
+  const books=draftBooks||sharedBooks;
+  const blob=new Blob([JSON.stringify({version:1,updated:new Date().toISOString(),books})],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='songs.json'; document.body.appendChild(a); a.click(); a.remove();
+  busy('songs.json downloaded — upload it to your site to publish',5000);
+}
+async function loadShared(){
+  try{
+    const r=await fetch('songs.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status);
+    const j=await r.json(); sharedBooks=Array.isArray(j.books)?j.books:[]; await kvSet('cache',sharedBooks); loadErr='';
+  }catch(e){
+    const c=await kvGet('cache',null);
+    if(c){ sharedBooks=c; loadErr='Offline — showing the last saved copy of the shared library.'; }
+    else loadErr='Couldn’t load the shared library (songs.json). If you opened this file straight from your device, it must be hosted on a website first.';
+  }
+  sharedLoaded=true;
+}
+
+/* ---------- books bar ---------- */
+function renderBooks(){
+  const el=$('books'); el.innerHTML='';
+  const m=new Map();
+  all().forEach(s=>{ const k=s.src+':'+s.bookId; if(!m.has(k)) m.set(k,{k,name:s.book,count:0,src:s.src,bookId:s.bookId}); m.get(k).count++; });
+  m.forEach(b=>{
+    const c=document.createElement('div'); c.className='chip'+(bookFilter===b.k?' on':'');
+    c.innerHTML='<span title="'+esc(b.name)+'">'+esc(b.name)+'</span><i>'+b.count+'</i>';
+    c.onclick=()=>{ bookFilter=(bookFilter===b.k?null:b.k); renderBooks(); search(); };
+    if(b.src==='mine'||admin){ const x=document.createElement('button'); x.textContent='×'; x.title='Delete this book';
+      x.onclick=e=>{ e.stopPropagation(); modal('<h3>Delete “'+esc(b.name)+'”?</h3><div>'+(b.src==='shared'?'This removes all '+b.count+' songs from the shared library draft.':'This removes all '+b.count+' songs from My songs.')+'</div>',[['Cancel'],['Delete',()=>deleteBook(b),true,'danger']]); };
+      c.appendChild(x); }
+    el.appendChild(c);
+  });
+}
+
+/* ---------- search ---------- */
+function search(){
+  const raw=$('q').value.trim(); curQuery=raw; const terms=norm(raw).split(/\s+/).filter(Boolean);
+  const ul=$('res'); ul.innerHTML='';
+  let pool=all(); if(bookFilter) pool=pool.filter(s=>s.src+':'+s.bookId===bookFilter);
+  if(!pool.length){
+    shown=[];
+    let msg;
+    if(scope==='mine') msg='<b>No songs of your own yet</b>Tap “+ Add PDF” to add a songbook just for you.';
+    else if(!sharedLoaded) msg='<b>Loading…</b>';
+    else msg='<b>No songs here yet</b>'+(admin?'Tap “+ Add PDF”, choose “Shared library”, then Export songs.json and upload it to your site.':'Songs the admin adds will appear here. You can also add your own PDF.');
+    ul.innerHTML='<div class="empty">'+msg+'</div>'; $('status').textContent=''; return;
+  }
+  let list;
+  if(!terms.length){ list=pool.slice(); if(!bookFilter) list.sort((a,b)=>a.nt.localeCompare(b.nt)); }
+  else{
+    list=[];
+    for(const s of pool){
+      let score=0, ok=true;
+      for(const t of terms){ const inT=s.nt.includes(t); const c=s.nb.split(t).length-1; if(!inT&&!c){ ok=false; break; } score+=(inT?10:0)+Math.min(c,5); }
+      if(ok) list.push({s,score});
+    }
+    list.sort((a,b)=>b.score-a.score); list=list.map(x=>x.s);
+  }
+  shown=list;
+  $('status').textContent = terms.length ? (list.length+' song'+(list.length===1?'':'s')+' found') : (pool.length+' songs — type to search');
+  if(!list.length){ ul.innerHTML='<div class="empty"><b>No matches</b>Try fewer or different words, or check the tabs above (All / Shared library / My songs).</div>'; return; }
+  const rx=terms.length?new RegExp('('+raw.toLowerCase().split(/\s+/).filter(Boolean).map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi'):null;
+  const hl=x=>rx?esc(x).replace(rx,'<mark>$1</mark>'):esc(x);
+  list.slice(0,MAXSHOW).forEach((s,i)=>{
+    const li=document.createElement('li');
+    let snip='';
+    if(terms.length){ const ls=s.text.split('\n'); const hit=ls.find(l=>!isChordLine(l)&&terms.some(t=>norm(l).includes(t)))||ls.find(l=>terms.some(t=>norm(l).includes(t))); if(hit) snip=hit.trim(); }
+    li.innerHTML='<div class="t">'+hl(s.title)+'</div><div class="m">'+esc(s.book||'')+' · page '+esc(s.page)+(s.src==='mine'?' · mine':'')+'</div>'+(snip?'<div class="s">'+hl(snip.slice(0,140))+'</div>':'');
+    li.onclick=()=>openSong(i);
+    ul.appendChild(li);
+  });
+  if(list.length>MAXSHOW){ const p=document.createElement('div'); p.className='status'; p.textContent='Showing first '+MAXSHOW+' — refine your search to narrow down.'; ul.appendChild(p); }
+}
+
+/* ---------- viewer ---------- */
+function openSong(i){
+  if(i<0||i>=Math.min(shown.length,MAXSHOW)) return;
+  cur=i; trans=0; stopScroll();
+  [...$('res').children].forEach((el,k)=>el.classList.toggle('on',k===i));
+  $('placeholder').style.display='none'; $('viewer').classList.add('open'); document.body.classList.add('viewing');
+  renderSong(); window.scrollTo(0,0);
+}
+function renderSong(){
+  const s=shown[cur]; if(!s) return;
+  $('vtitle').textContent=s.title; $('vmeta').textContent=(s.book||'')+' · page '+s.page+' · '+(cur+1)+' of '+Math.min(shown.length,MAXSHOW);
+  $('del').style.display=canDelete(s)?'inline-block':'none';
+  const flats=/(^|\s)[A-G]b/.test(s.text);
+  const terms=norm(curQuery).split(/\s+/).filter(Boolean);
+  const rx=terms.length?new RegExp('('+curQuery.toLowerCase().split(/\s+/).filter(Boolean).map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi'):null;
+  $('song').innerHTML=s.text.split('\n').map(l=>{
+    if(isChordLine(l)){ if(hideCh) return ''; return '<div class="c">'+esc(transposeLine(l,trans,flats))+'</div>'; }
+    return '<div>'+(rx?esc(l).replace(rx,'<mark>$1</mark>'):esc(l))+'</div>';
+  }).join('');
+  $('song').style.fontSize=fs+'px';
+  $('tlab').textContent=(trans>0?'+':'')+trans; $('hide').textContent=hideCh?'Show chords':'Hide chords';
+}
+function stopScroll(){ if(scrollTimer){clearInterval(scrollTimer);scrollTimer=null;} $('scroll').textContent='▶ Scroll'; }
+$('tup').onclick=()=>{trans=(trans+1)%12;renderSong()}; $('tdn').onclick=()=>{trans=(trans+11)%12; if(trans>6)trans-=12; renderSong()};
+$('fup').onclick=()=>{fs=Math.min(30,fs+1);store.set('fs',fs);renderSong()}; $('fdn').onclick=()=>{fs=Math.max(10,fs-1);store.set('fs',fs);renderSong()};
+$('hide').onclick=()=>{hideCh=!hideCh;renderSong()};
+$('prev').onclick=()=>openSong(cur-1); $('next').onclick=()=>openSong(cur+1);
+$('back').onclick=()=>{document.body.classList.remove('viewing');stopScroll()};
+$('scroll').onclick=()=>{ if(scrollTimer){stopScroll();return;} $('scroll').textContent='⏸ Stop'; scrollTimer=setInterval(()=>window.scrollBy(0,1),40); };
+$('copy').onclick=async()=>{ const s=shown[cur]; if(!s) return; const txt=s.title+'\n\n'+s.text.split('\n').map(l=>isChordLine(l)?(hideCh?null:transposeLine(l,trans,false)):l).filter(x=>x!==null).join('\n'); try{await navigator.clipboard.writeText(txt);busy('Copied',1200);}catch(e){busy('Copy not allowed here',1500);} };
+$('del').onclick=()=>{ const s=shown[cur]; if(!s) return; modal('<h3>Delete “'+esc(s.title)+'”?</h3><div>'+(s.src==='shared'?'This removes it for everyone.':'This removes it from My songs.')+'</div>',[['Cancel'],['Delete',()=>deleteSong(s),true,'danger']]); };
+$('seg').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; scope=b.dataset.s; bookFilter=null; [...$('seg').children].forEach(x=>x.classList.toggle('on',x===b)); renderBooks(); search(); };
+let qt; $('q').addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(search,120)});
+document.addEventListener('keydown',e=>{ if(e.key==='/'&&document.activeElement!==$('q')){e.preventDefault();$('q').focus();} });
+
+/* ---------- modal ---------- */
+function modal(html,actions,node){
+  const m=$('modal'), box=m.querySelector('.box'); box.innerHTML=html; if(node) box.appendChild(node);
+  const a=document.createElement('div'); a.className='acts';
+  actions.forEach(([label,fn,primary,danger])=>{ const b=document.createElement('button'); b.className='btn'+(primary?' primary':'')+(danger?' danger':''); b.textContent=label; b.onclick=()=>{ m.classList.remove('on'); if(fn) fn(); }; a.appendChild(b); });
+  box.appendChild(a); m.classList.add('on');
+}
+
+/* ---------- modal ---------- */
+function modal(html,actions,node){
+  const m=$('modal'), box=m.querySelector('.box'); box.innerHTML=html; if(node) box.appendChild(node);
+  const a=document.createElement('div'); a.className='acts';
+  actions.forEach(([label,fn,primary,danger])=>{ const b=document.createElement('button'); b.className='btn'+(primary?' primary':'')+(danger?' danger':''); b.textContent=label; b.onclick=()=>{ m.classList.remove('on'); if(fn) fn(); }; a.appendChild(b); });
+  box.appendChild(a); m.classList.add('on');
+}
+
+/* ---------- changes ---------- */
+async function persist(src){ if(src==='shared'){ await kvSet('draft',draftBooks); } else await kvSet('mine',mineBooks); }
+function ensureDraft(){ if(!draftBooks) draftBooks=JSON.parse(JSON.stringify(sharedBooks)); }
+async function deleteBook(b){
+  if(b.src==='shared'){ ensureDraft(); draftBooks=draftBooks.filter(x=>x.bookId!==b.bookId); } else mineBooks=mineBooks.filter(x=>x.bookId!==b.bookId);
+  await persist(b.src); busy('Deleted “'+b.name+'”',1500); refresh();
+}
+async function deleteSong(s){
+  const books=s.src==='shared'?(ensureDraft(),draftBooks):mineBooks; const b=books.find(x=>x.bookId===s.bookId);
+  if(b){ b.songs.splice(s.n,1); if(!b.songs.length) books.splice(books.indexOf(b),1); }
+  await persist(s.src); busy('Deleted',1200); document.body.classList.remove('viewing'); $('viewer').classList.remove('open'); $('placeholder').style.display='block'; refresh();
+}
+async function saveBook(target,name,songs){
+  const bookId=slug(name)+'-'+Date.now().toString(36);
+  const book={bookId,name,songs:songs.map(s=>({title:s.title,page:s.page,text:s.text}))};
+  if(target==='shared'){ ensureDraft(); draftBooks.push(book); } else mineBooks.push(book);
+  await persist(target); busy('Saved '+songs.length+' songs'+(target==='shared'?' (draft — export to publish)':''),3000); refresh();
+}
+$('who').onclick=null;
+/* ---------- adding a PDF ---------- */
+function showImporter(name,pages){
+  const wrap=document.createElement('div');
+  wrap.innerHTML='<div>Found <b id="impN"></b> songs.</div><label>Split songs: <select id="impMode" class="btn"><option value="auto">Auto-detect titles</option><option value="page">One song per page</option></select></label><ol id="impPrev"></ol>'
+    +'<div><label><input type="radio" name="tg" value="mine" checked> My songs <span class="tiny">(private to you)</span></label>'
+    +(admin?'<label><input type="radio" name="tg" value="shared"> Shared library <span class="tiny">(draft until you export &amp; upload)</span></label>':'')+'</div>';
+  let res=null;
+  const upd=()=>{ res=splitSongs(pages,wrap.querySelector('#impMode').value); wrap.querySelector('#impN').textContent=res.songs.length; wrap.querySelector('#impPrev').innerHTML=res.songs.slice(0,6).map(s=>'<li>'+esc(s.title)+'</li>').join('')+(res.songs.length>6?'<li>…</li>':''); };
+  modal('<h3>Add “'+esc(name)+'”</h3>',[['Cancel'],['Save',()=>{ const t=wrap.querySelector('input[name=tg]:checked').value; saveBook(t,name,res.songs); },true]],wrap);
+  wrap.querySelector('#impMode').onchange=upd; upd();
+  if(admin){ const r=wrap.querySelector('input[value=shared]'); r.checked=true; }
+}
+async function addFiles(files){
+  for(const f of files){
+    if(!/\.pdf$/i.test(f.name)&&f.type!=='application/pdf') continue;
+    try{
+      busy('Reading '+f.name+'…');
+      const pages=await readPdf(f,(p,n)=>busy('Reading '+f.name+' — page '+p+' of '+n));
+      busy();
+      if(!pages.some(p=>p.trim())){ modal('<h3>No text found</h3><div>“'+esc(f.name)+'” looks like a scan. This page can only read PDFs with selectable text.</div>',[['OK']]); continue; }
+      await new Promise(r=>{ showImporter(f.name.replace(/\.pdf$/i,''),pages); const m=$('modal'); const o=new MutationObserver(()=>{ if(!m.classList.contains('on')){o.disconnect();r();} }); o.observe(m,{attributes:true}); });
+    }catch(err){ busy(); modal('<h3>Could not read the PDF</h3><div>'+esc(f.name)+'<br>'+esc(err&&err.message||err)+'</div>',[['OK']]); }
+  }
+  busy();
+}
+$('file').addEventListener('change',e=>{ const fl=[...e.target.files]; addFiles(fl).then(()=>{ e.target.value=''; }); });
+let dragN=0;
+addEventListener('dragenter',e=>{e.preventDefault();dragN++;$('drop').classList.add('on')});
+addEventListener('dragleave',()=>{dragN=Math.max(0,dragN-1);if(!dragN)$('drop').classList.remove('on')});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();dragN=0;$('drop').classList.remove('on');addFiles([...e.dataTransfer.files])});
+
+/* ---------- start ---------- */
+(async()=>{
+  setNet(); renderBooks(); search();
+  mineBooks=await kvGet('mine',[]); draftBooks=await kvGet('draft',null);
+  const wantAdmin=location.hash==='#admin' || await kvGet('admin',false);
+  if(wantAdmin){ admin=true; await kvSet('admin',true); }
+  refresh();
+  await loadShared(); refresh();
+  try{ if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{}); }catch(e){}
+})();
+addEventListener('hashchange',async()=>{ if(location.hash==='#admin'){ admin=true; await kvSet('admin',true); refresh(); } });
+
+</script>
+</body>
+</html>
